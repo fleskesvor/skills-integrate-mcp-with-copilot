@@ -7,8 +7,10 @@ for extracurricular activities at Mergington High School.
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, PlainTextResponse
 import os
+import csv
+import io
 from pathlib import Path
 
 app = FastAPI(title="Mergington High School API",
@@ -24,58 +26,124 @@ activities = {
     "Chess Club": {
         "description": "Learn strategies and compete in chess tournaments",
         "schedule": "Fridays, 3:30 PM - 5:00 PM",
+        "category": "Clubs",
         "max_participants": 12,
         "participants": ["michael@mergington.edu", "daniel@mergington.edu"]
     },
     "Programming Class": {
         "description": "Learn programming fundamentals and build software projects",
         "schedule": "Tuesdays and Thursdays, 3:30 PM - 4:30 PM",
+        "category": "Academics",
         "max_participants": 20,
         "participants": ["emma@mergington.edu", "sophia@mergington.edu"]
     },
     "Gym Class": {
         "description": "Physical education and sports activities",
         "schedule": "Mondays, Wednesdays, Fridays, 2:00 PM - 3:00 PM",
+        "category": "Sports",
         "max_participants": 30,
         "participants": ["john@mergington.edu", "olivia@mergington.edu"]
     },
     "Soccer Team": {
         "description": "Join the school soccer team and compete in matches",
         "schedule": "Tuesdays and Thursdays, 4:00 PM - 5:30 PM",
+        "category": "Sports",
         "max_participants": 22,
         "participants": ["liam@mergington.edu", "noah@mergington.edu"]
     },
     "Basketball Team": {
         "description": "Practice and play basketball with the school team",
         "schedule": "Wednesdays and Fridays, 3:30 PM - 5:00 PM",
+        "category": "Sports",
         "max_participants": 15,
         "participants": ["ava@mergington.edu", "mia@mergington.edu"]
     },
     "Art Club": {
         "description": "Explore your creativity through painting and drawing",
         "schedule": "Thursdays, 3:30 PM - 5:00 PM",
+        "category": "Arts",
         "max_participants": 15,
         "participants": ["amelia@mergington.edu", "harper@mergington.edu"]
     },
     "Drama Club": {
         "description": "Act, direct, and produce plays and performances",
         "schedule": "Mondays and Wednesdays, 4:00 PM - 5:30 PM",
+        "category": "Arts",
         "max_participants": 20,
         "participants": ["ella@mergington.edu", "scarlett@mergington.edu"]
     },
     "Math Club": {
         "description": "Solve challenging problems and participate in math competitions",
         "schedule": "Tuesdays, 3:30 PM - 4:30 PM",
+        "category": "Academics",
         "max_participants": 10,
         "participants": ["james@mergington.edu", "benjamin@mergington.edu"]
     },
     "Debate Team": {
         "description": "Develop public speaking and argumentation skills",
         "schedule": "Fridays, 4:00 PM - 5:30 PM",
+        "category": "Academics",
         "max_participants": 12,
         "participants": ["charlotte@mergington.edu", "henry@mergington.edu"]
     }
 }
+
+
+def build_participation_report():
+    activity_reports = []
+    category_totals = {}
+    total_capacity = 0
+    total_participants = 0
+
+    for name, activity in sorted(activities.items()):
+        participant_count = len(activity["participants"])
+        capacity = activity["max_participants"]
+        remaining = max(0, capacity - participant_count)
+        utilization = round((participant_count / capacity) * 100) if capacity else 0
+
+        if remaining == 0:
+            status = "full"
+        elif utilization >= 80:
+            status = "near-full"
+        else:
+            status = "available"
+
+        activity_reports.append({
+            "name": name,
+            "category": activity.get("category", "Uncategorized"),
+            "participant_count": participant_count,
+            "capacity": capacity,
+            "remaining": remaining,
+            "utilization_percent": utilization,
+            "status": status,
+            "participants": list(activity["participants"]),
+        })
+
+        category = activity.get("category", "Uncategorized")
+        category_total = category_totals.setdefault(category, {
+            "activity_count": 0,
+            "participant_count": 0,
+            "capacity": 0,
+        })
+        category_total["activity_count"] += 1
+        category_total["participant_count"] += participant_count
+        category_total["capacity"] += capacity
+
+        total_capacity += capacity
+        total_participants += participant_count
+
+    return {
+        "summary": {
+            "activity_count": len(activity_reports),
+            "total_participants": total_participants,
+            "total_capacity": total_capacity,
+            "remaining_capacity": max(0, total_capacity - total_participants),
+            "full_activity_count": sum(item["status"] == "full" for item in activity_reports),
+            "near_full_activity_count": sum(item["status"] == "near-full" for item in activity_reports),
+        },
+        "category_totals": dict(sorted(category_totals.items())),
+        "activities": activity_reports,
+    }
 
 
 @app.get("/")
@@ -86,6 +154,46 @@ def root():
 @app.get("/activities")
 def get_activities():
     return activities
+
+
+@app.get("/reports/participation")
+def get_participation_report():
+    return build_participation_report()
+
+
+@app.get("/reports/participation.csv")
+def get_participation_csv():
+    report = build_participation_report()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Activity",
+        "Category",
+        "Participants",
+        "Capacity",
+        "Remaining",
+        "Utilization",
+        "Status",
+        "Student Emails",
+    ])
+
+    for activity in report["activities"]:
+        writer.writerow([
+            activity["name"],
+            activity["category"],
+            activity["participant_count"],
+            activity["capacity"],
+            activity["remaining"],
+            f'{activity["utilization_percent"]}%',
+            activity["status"],
+            "; ".join(activity["participants"]),
+        ])
+
+    return PlainTextResponse(
+        output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="participation-report.csv"'},
+    )
 
 
 @app.post("/activities/{activity_name}/signup")
@@ -103,6 +211,13 @@ def signup_for_activity(activity_name: str, email: str):
         raise HTTPException(
             status_code=400,
             detail="Student is already signed up"
+        )
+
+    # Validate capacity
+    if len(activity["participants"]) >= activity["max_participants"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Activity is full"
         )
 
     # Add student

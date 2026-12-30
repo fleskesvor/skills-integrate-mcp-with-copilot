@@ -39,6 +39,32 @@
         </form>
         <div id="message" class="hidden"></div>
       </section>
+
+      <section id="reports-container">
+        <h3>Participation Reports</h3>
+        <div id="report-summary" class="report-summary"></div>
+        <div class="report-actions">
+          <button type="button" id="copy-report">Copy CSV</button>
+          <a class="report-download" href="/reports/participation.csv" download>Download CSV</a>
+        </div>
+        <div id="category-totals"></div>
+        <div class="table-wrapper">
+          <table id="participation-table">
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Category</th>
+                <th>Participants</th>
+                <th>Capacity</th>
+                <th>Remaining</th>
+                <th>Status</th>
+                <th>Registered Students</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
     </main>
 
     <footer>

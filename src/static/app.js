@@ -3,6 +3,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const activitySelect = document.getElementById("activity");
   const signupForm = document.getElementById("signup-form");
   const messageDiv = document.getElementById("message");
+  const reportSummary = document.getElementById("report-summary");
+  const categoryTotals = document.getElementById("category-totals");
+  const participationTableBody = document.querySelector("#participation-table tbody");
+  const copyReportButton = document.getElementById("copy-report");
+  let participationReport = null;
 
   // Function to fetch activities from API
   async function fetchActivities() {
@@ -65,6 +70,102 @@ document.addEventListener("DOMContentLoaded", () => {
         "<p>Failed to load activities. Please try again later.</p>";
       console.error("Error fetching activities:", error);
     }
+
+    async function fetchParticipationReport() {
+      try {
+        const response = await fetch("/reports/participation");
+        if (!response.ok) {
+          throw new Error("Failed to load participation report");
+        }
+
+        participationReport = await response.json();
+        renderParticipationReport(participationReport);
+      } catch (error) {
+        reportSummary.textContent =
+          "Failed to load participation report. Please try again later.";
+        console.error("Error fetching participation report:", error);
+      }
+    }
+
+    function renderParticipationReport(report) {
+      const summaryItems = [
+        ["Activities", report.summary.activity_count],
+        ["Registered", report.summary.total_participants],
+        ["Total capacity", report.summary.total_capacity],
+        ["Remaining", report.summary.remaining_capacity],
+        ["Full", report.summary.full_activity_count],
+        ["Near-full", report.summary.near_full_activity_count],
+      ];
+
+      reportSummary.replaceChildren();
+      summaryItems.forEach(([label, value]) => {
+        const card = document.createElement("div");
+        card.className = "report-stat";
+
+        const strong = document.createElement("strong");
+        strong.textContent = value;
+        const span = document.createElement("span");
+        span.textContent = label;
+
+        card.append(strong, span);
+        reportSummary.appendChild(card);
+      });
+
+      categoryTotals.replaceChildren();
+      const categoryHeading = document.createElement("h4");
+      categoryHeading.textContent = "By category";
+      categoryTotals.appendChild(categoryHeading);
+
+      const categoryList = document.createElement("ul");
+      Object.entries(report.category_totals).forEach(([category, totals]) => {
+        const item = document.createElement("li");
+        item.textContent =
+          `${category}: ${totals.participant_count} registered across ` +
+          `${totals.activity_count} activities (${totals.capacity} capacity)`;
+        categoryList.appendChild(item);
+      });
+      categoryTotals.appendChild(categoryList);
+
+      participationTableBody.replaceChildren();
+      report.activities.forEach((activity) => {
+        const row = document.createElement("tr");
+        const values = [
+          activity.name,
+          activity.category,
+          `${activity.participant_count} (${activity.utilization_percent}%)`,
+          activity.capacity,
+          activity.remaining,
+          activity.status,
+          activity.participants.length > 0
+            ? activity.participants.join(", ")
+            : "None",
+        ];
+
+        values.forEach((value) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        participationTableBody.appendChild(row);
+      });
+    }
+
+    copyReportButton.addEventListener("click", async () => {
+      try {
+        const response = await fetch("/reports/participation.csv");
+        if (!response.ok) {
+          throw new Error("Failed to copy participation report");
+        }
+        await navigator.clipboard.writeText(await response.text());
+        copyReportButton.textContent = "Copied";
+        setTimeout(() => {
+          copyReportButton.textContent = "Copy CSV";
+        }, 3000);
+      } catch (error) {
+        copyReportButton.textContent = "Copy failed";
+        console.error("Error copying participation report:", error);
+      }
+    });
   }
 
   // Handle unregister functionality
@@ -157,4 +258,5 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Initialize app
   fetchActivities();
+  fetchParticipationReport();
 });
