@@ -192,6 +192,72 @@ button:hover {
   display: none;
 }
 
+#reports-container {
+  max-width: 100%;
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.report-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 5px;
+  background: #eef2ff;
+  text-align: center;
+}
+
+.report-stat strong {
+  color: #1a237e;
+  font-size: 20px;
+}
+
+.report-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.report-download {
+  display: inline-block;
+  padding: 10px 15px;
+  border-radius: 5px;
+  background: #1a237e;
+  color: white;
+  text-decoration: none;
+}
+
+#category-totals {
+  margin-bottom: 15px;
+}
+
+#category-totals ul {
+  list-style: none;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+#participation-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#participation-table th,
+#participation-table td {
+  padding: 8px;
+  border: 1px solid #ddd;
+  text-align: left;
+}
+
 footer {
   text-align: center;
   margin-top: 30px;
